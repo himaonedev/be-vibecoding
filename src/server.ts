@@ -4,7 +4,9 @@ import cors from 'cors';
 import pinoHttp from 'pino-http';
 import { logger } from './config/logger';
 import { userController } from './modules/users/user.controller';
+import { blogRoutes } from './modules/blog/blog.routes';
 import { apiRateLimit } from './middleware/rateLimiter';
+import path from 'path';
 import { mockAuth } from './middleware/auth';
 
 const app = express();
@@ -22,6 +24,9 @@ app.use(apiRateLimit(100, 60)); // 100 requests per minute
 // Authentication Mock (applies globally for demonstration, though typically route-specific)
 app.use(mockAuth);
 
+// Serve static uploads
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
 // Health Check
 app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -29,6 +34,7 @@ app.get('/health', (req: Request, res: Response) => {
 
 // Mount Modules
 app.use('/api/users', userController);
+app.use('/api/blog', blogRoutes);
 
 // Global Error Handler
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {

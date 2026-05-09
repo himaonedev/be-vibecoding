@@ -41,7 +41,13 @@ Push the Drizzle ORM schema to your local PostgreSQL instance:
 bun run db:push
 ```
 
-### 5. Start the Development Server
+### 5. Seed the Database
+Initialize the database with default `ADMIN`, `EDITOR`, and `USER` accounts (passwords are set via `.env`):
+```bash
+bun run db:seed
+```
+
+### 6. Start the Development Server
 ```bash
 bun run dev
 ```
@@ -115,8 +121,40 @@ Base URL: `/api/users`
   - **Description**: Permanently removes a user from the database.
   - **Response**: `200 OK`
 
+### Blog Module
+Base URL: `/api/blog`
+
+#### 1. Get All Posts (Public / Guests)
+- **`GET /`**
+  - **Description**: Returns a list of all blog posts, including author details and like counts.
+  - **Response**: `200 OK`
+
+#### 2. Create Post (Protected: ADMIN, EDITOR, USER)
+- **`POST /`**
+  - **Description**: Creates a new blog post. Uses `multipart/form-data` to support image uploads. Images are validated via magic numbers (not just extensions) and given UUIDs. Content is sanitized against XSS.
+  - **Body**: `multipart/form-data` containing `title`, `content`, and `image` (file).
+  - **Response**: `201 Created`
+
+#### 3. Update Post (Protected: ADMIN, EDITOR, or Owner)
+- **`PUT /:id`**
+  - **Description**: Updates an existing blog post. `USER`s can only update their own posts. `EDITOR`s and `ADMIN`s can update any post.
+
+#### 4. Delete Post (Protected: ADMIN or Owner)
+- **`DELETE /:id`**
+  - **Description**: Deletes a blog post and cascades deletion to associated comments and likes. `USER`s can only delete their own posts. `ADMIN`s can delete any post.
+
+#### 5. Toggle Like (Protected: Authenticated)
+- **`POST /:id/like`**
+  - **Description**: Toggles a like on a specific post for the authenticated user, utilizing an optimized transaction for race-condition prevention.
+
+#### 6. Add/Delete Comments (Protected: Authenticated)
+- **`POST /comments`**: Adds a comment to a post.
+- **`DELETE /comments/:id`**: Deletes a comment (Requires ownership or `ADMIN` role).
+
 ---
 
 ## 🛡️ Security Notes
-- **Mock Auth:** Authentication is currently mocked in `src/middleware/auth.ts` where every request is treated as an authenticated `USER`. To test `ADMIN` protected routes, modify the hardcoded role in that file to `ADMIN`.
+- **Mock Auth:** Authentication is currently mocked in `src/middleware/auth.ts`. The default seeded `ADMIN` user is loaded into the request. To test other roles, modify the hardcoded role in that file (e.g., `EDITOR`, `USER`, or `GUEST`).
 - **Logs:** Pino automatically strips PII (like `password`, `ssn`) from the console output.
+- **Image Security:** Image uploads are verified via raw buffer inspection (magic numbers) using `file-type`, completely mitigating malicious masquerading files.
+- **XSS Protection:** Content stored in blog posts and comments is strictly sanitized using `sanitize-html`.
