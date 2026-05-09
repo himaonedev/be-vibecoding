@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import pinoHttp from 'pino-http';
 import { logger } from './config/logger';
+import { connectRedis } from './lib/redis';
 import { userController } from './modules/users/user.controller';
 import { blogRoutes } from './modules/blog/blog.routes';
 import { apiRateLimit } from './middleware/rateLimiter';
@@ -13,10 +14,12 @@ const app = express();
 
 // Global Middlewares
 app.use(helmet());
-app.use(cors({
-  origin: 'http://localhost:3000',
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: 'http://localhost:3000',
+    credentials: true
+  })
+);
 app.use(express.json());
 app.use(pinoHttp({ logger }));
 app.use(apiRateLimit(100, 60)); // 100 requests per minute
@@ -44,6 +47,14 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 
 // Start the server
 const port = parseInt(process.env.PORT || '3000', 10);
-app.listen(port, () => {
-  logger.info(`Server is running on port ${port}`);
+
+const startServer = async () => {
+  await connectRedis();
+  app.listen(port, () => {
+    console.log(`🚀 Server is running on http://localhost:${port}`);
+  });
+};
+
+startServer().catch((err) => {
+  console.error('💥 Fatal error during server startup:', err);
 });

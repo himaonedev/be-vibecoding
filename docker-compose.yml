@@ -28,6 +28,31 @@ services:
       timeout: 5s
       retries: 5
 
+  server:
+    image: oven/bun:1-alpine
+    working_dir: /app
+    volumes:
+      - ./server:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "bun install && bun run dev"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  client:
+    image: oven/bun:1-alpine
+    working_dir: /app
+    volumes:
+      - ./client:/app
+    ports:
+      - "3001:3001"
+    command: sh -c "bun install && bun run dev"
+    depends_on:
+      - server
+
 volumes:
   postgres_data:
   redis_data:
